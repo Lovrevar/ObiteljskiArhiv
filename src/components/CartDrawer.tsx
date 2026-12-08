@@ -7,6 +7,7 @@ import { formatPrice, shopifyImageUrl } from "@/lib/format";
 import { DISCOUNT_TIERS, formatCollectionQuantityLabel } from "@/lib/shopify";
 import { useCartCost } from "@/hooks/useCartCost";
 import { displayTitle } from "@/lib/book";
+import { isShopPaused, SHOP_REOPENS_LABEL } from "@/lib/shopPause";
 
 export const CartDrawer = () => {
   const { isOpen, setOpen: setIsOpen, items, isLoading, isSyncing, updateQuantity, removeItem, getCheckoutUrl, syncCart } = useCartStore();
@@ -15,6 +16,7 @@ export const CartDrawer = () => {
   const totalPrice = items.reduce((sum, item) => sum + parseFloat(item.price.amount) * item.quantity, 0);
   const currency = items[0]?.price.currencyCode || "EUR";
   const busy = isLoading || isSyncing;
+  const paused = isShopPaused();
 
   // Shopify's own figures, so volume discounts show before checkout; the local sum is the fallback.
   const { data: cost, isFetching: costLoading } = useCartCost(isOpen);
@@ -32,7 +34,7 @@ export const CartDrawer = () => {
 
   const handleCheckout = () => {
     const checkoutUrl = getCheckoutUrl();
-    if (!checkoutUrl) return;
+    if (!checkoutUrl || isShopPaused()) return;
 
     window.open(checkoutUrl, "_blank");
     setIsOpen(false);
@@ -63,6 +65,16 @@ export const CartDrawer = () => {
               : `${formatCollectionQuantityLabel(totalBooks)} spremno je za vašu obiteljsku arhivu.`}
           </SheetDescription>
         </SheetHeader>
+
+        {paused && (
+          <div role="status" className="border-b border-hairline bg-burgundy/[0.06] px-6 py-5 sm:px-8">
+            <p className="font-serif text-[21px] leading-snug text-burgundy">Prva naklada je rasprodana.</p>
+            <p className="mt-2 font-sans text-[13px] leading-relaxed text-ink-soft">
+              Hvala vam od srca, sve su knjige pronašle svoje obitelji. Nova naklada je u tisku, a narudžbe ponovno
+              primamo od {SHOP_REOPENS_LABEL}. Vaša košarica ostaje spremljena do tada.
+            </p>
+          </div>
+        )}
 
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-start justify-center px-6 sm:px-8">
@@ -186,21 +198,27 @@ export const CartDrawer = () => {
                 </p>
               )}
               <p className="mt-2 font-sans text-[12px] text-ink-soft">Dostava se izračunava pri završetku kupnje.</p>
-              <button
-                onClick={handleCheckout}
-                disabled={items.length === 0 || !getCheckoutUrl() || busy}
-                type="button"
-                className="btn-primary mt-5 w-full"
-              >
-                {busy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    Nastavi na plaćanje
-                    <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
-                  </>
-                )}
-              </button>
+              {paused ? (
+                <button type="button" disabled className="btn-primary mt-5 w-full">
+                  Narudžbe od {SHOP_REOPENS_LABEL}
+                </button>
+              ) : (
+                <button
+                  onClick={handleCheckout}
+                  disabled={items.length === 0 || !getCheckoutUrl() || busy}
+                  type="button"
+                  className="btn-primary mt-5 w-full"
+                >
+                  {busy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      Nastavi na plaćanje
+                      <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 onClick={() => setIsOpen(false)}
                 type="button"
